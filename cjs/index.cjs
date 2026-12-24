@@ -556,9 +556,41 @@ createPatternDetector({
   value: (m) => m[3],
 });
 
-createPatternDetector({
+// Running this pattern over the whole text rescans the rest of a long run from
+// every "eyJ" in it. Reading each run of token characters once stays linear.
+registerDetector({
   id: 'jwt-in-config', provider: 'JWT', name: 'JSON Web Token in configuration', severity: medium,
   pattern: /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/g,
+  check(text) {
+    const hits = [];
+    const runs = /[A-Za-z0-9_-]+/g;
+    let header = null;
+    let payload = null;
+    let run;
+    while ((run = runs.exec(text)) !== null) {
+      const joined = payload !== null && text[run.index - 1] === '.' &&
+        payload.index + payload[0].length === run.index - 1;
+      if (!joined) {
+        header = null;
+        payload = run;
+        continue;
+      }
+      if (header !== null && payload[0].length >= 8) {
+        const start = header[0].search(/\beyJ[A-Za-z0-9_-]{8,}$/);
+        const signature = start === -1 ? null : /^[A-Za-z0-9_-]{8,}\b/.exec(run[0]);
+        if (signature !== null) {
+          const index = header.index + start;
+          hits.push({ value: text.slice(index, run.index + signature[0].length), index });
+          header = null;
+          payload = null;
+          continue;
+        }
+      }
+      header = payload;
+      payload = run;
+    }
+    return hits;
+  },
 });
 
 // PEM private keys need a bounded body scan. indexOf is linear and avoids a
@@ -1318,6 +1350,8 @@ function scanPath(target, options = {}) {
   };
 }
 
+const OCTAL_RUN = /(?:\\[0-3][0-7]{2})+/y;
+
 function unquoteGitPath(value) {
   if (value.length < 2 || value[0] !== '"' || value[value.length - 1] !== '"') return value;
   let output = '';
@@ -1336,6 +1370,14 @@ function unquoteGitPath(value) {
     if (Object.prototype.hasOwnProperty.call(escapes, next)) {
       output += escapes[next];
     } else if (/[0-7]/.test(next)) {
+      // Git escapes the UTF-8 bytes of a name, so a run of escapes is one text.
+      OCTAL_RUN.lastIndex = i - 1;
+      const run = OCTAL_RUN.exec(value);
+      if (run) {
+        output += Buffer.from(run[0].slice(1).split('\\').map((byte) => parseInt(byte, 8))).toString('utf8');
+        i += run[0].length - 2;
+        continue;
+      }
       let octal = next;
       while (octal.length < 3 && i + 1 < value.length - 1 && /[0-7]/.test(value[i + 1])) {
         octal += value[++i];
@@ -1357,7 +1399,9 @@ function parseNewFileHeader(line) {
   return { file: path };
 }
 
-const HUNK_HEADER = /^@@\s+-\d+(?:,\d+)?\s+\+(\d+)(?:,\d+)?\s+@@/;
+// A merge is printed as a combined diff: "@@@ -1,2 -1,2 +1,3 @@@", with one
+// marker column per parent in front of every line.
+const HUNK_HEADER = /^@(@+)\s+(?:-\d+(?:,\d+)?\s+)+\+(\d+)(?:,\d+)?\s+@@/;
 
 function scanDiff(diff, options = {}) {
   if (typeof diff !== 'string') throw new TypeError('scanDiff expects a string');
@@ -1366,6 +1410,7 @@ function scanDiff(diff, options = {}) {
   let currentFile = '<stdin>';
   let inHunk = false;
   let newLine = 0;
+  let markers = 1;
   let blockLines = [];
   let blockMap = [];
 
@@ -1382,7 +1427,7 @@ function scanDiff(diff, options = {}) {
 
   for (let index = 0; index < lines.length; index++) {
     const line = lines[index];
-    if (line.startsWith('diff --git ')) {
+    if (/^diff --(?:git|cc|combined) /.test(line)) {
       flushBlock();
       currentFile = '<stdin>';
       inHunk = false;
@@ -1399,7 +1444,8 @@ function scanDiff(diff, options = {}) {
       const hunk = HUNK_HEADER.exec(line);
       if (hunk) {
         inHunk = true;
-        newLine = Number(hunk[1]);
+        markers = hunk[1].length;
+        newLine = Number(hunk[2]);
       }
       continue;
     }
@@ -1407,19 +1453,21 @@ function scanDiff(diff, options = {}) {
     const nextHunk = HUNK_HEADER.exec(line);
     if (nextHunk) {
       flushBlock();
-      newLine = Number(nextHunk[1]);
+      markers = nextHunk[1].length;
+      newLine = Number(nextHunk[2]);
       continue;
     }
-    if (line.startsWith('+')) {
+    const prefix = /^[ +-]*$/.test(line.slice(0, markers)) ? line.slice(0, markers) : '';
+    if (prefix.includes('-')) continue;
+    if (prefix.includes('+')) {
       if (currentFile !== null) {
-        blockLines.push(line.slice(1));
+        blockLines.push(line.slice(markers));
         blockMap.push(newLine);
       }
       newLine++;
       continue;
     }
-    if (line.startsWith('-')) continue;
-    if (line.startsWith(' ') || line === '') {
+    if (prefix !== '' || line === '') {
       flushBlock();
       newLine++;
       continue;

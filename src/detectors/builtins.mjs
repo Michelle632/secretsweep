@@ -164,9 +164,41 @@ createPatternDetector({
   value: (m) => m[3],
 });
 
-createPatternDetector({
+// Running this pattern over the whole text rescans the rest of a long run from
+// every "eyJ" in it. Reading each run of token characters once stays linear.
+registerDetector({
   id: 'jwt-in-config', provider: 'JWT', name: 'JSON Web Token in configuration', severity: medium,
   pattern: /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/g,
+  check(text) {
+    const hits = [];
+    const runs = /[A-Za-z0-9_-]+/g;
+    let header = null;
+    let payload = null;
+    let run;
+    while ((run = runs.exec(text)) !== null) {
+      const joined = payload !== null && text[run.index - 1] === '.' &&
+        payload.index + payload[0].length === run.index - 1;
+      if (!joined) {
+        header = null;
+        payload = run;
+        continue;
+      }
+      if (header !== null && payload[0].length >= 8) {
+        const start = header[0].search(/\beyJ[A-Za-z0-9_-]{8,}$/);
+        const signature = start === -1 ? null : /^[A-Za-z0-9_-]{8,}\b/.exec(run[0]);
+        if (signature !== null) {
+          const index = header.index + start;
+          hits.push({ value: text.slice(index, run.index + signature[0].length), index });
+          header = null;
+          payload = null;
+          continue;
+        }
+      }
+      header = payload;
+      payload = run;
+    }
+    return hits;
+  },
 });
 
 // PEM private keys need a bounded body scan. indexOf is linear and avoids a
