@@ -4,7 +4,7 @@
 
 A zero-dependency secret and PII scanner for source trees and git diffs. It ships as both a CLI and a library, emits text, JSON or SARIF 2.1.0, supports baseline suppression, and never prints a raw secret value in a report.
 
-**381 tests**. Zero runtime dependencies. Node.js 18 or newer.
+**392 tests**. Zero runtime dependencies. Node.js 18 or newer.
 
 ## Why another scanner
 
@@ -25,7 +25,7 @@ npm install --save-dev @aarivbuildz/secretsweep
 Or run it without installing:
 
 ```sh
-npx secretsweep .
+npx @aarivbuildz/secretsweep .
 ```
 
 ## CLI usage
