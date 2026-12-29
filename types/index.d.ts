@@ -18,6 +18,18 @@ export interface DetectorInfo {
   severity: Finding['severity'];
 }
 
+export interface PatternDetectorDescriptor {
+  id: string;
+  provider?: string;
+  name?: string;
+  severity?: Finding['severity'];
+  pattern: RegExp;
+  flags?: string;
+  value?: (match: RegExpExecArray) => string | null | undefined;
+  /** Not used: the detector makes its own check from the pattern. */
+  check?: DetectorDescriptor['check'];
+}
+
 export interface DetectorDescriptor {
   id: string;
   provider?: string;
@@ -64,7 +76,7 @@ export declare function isPlaceholder(value: string): boolean;
 export declare function analyzePattern(pattern: RegExp | string): { safe: boolean; reasons: string[] };
 
 export declare function registerDetector(descriptor: DetectorDescriptor): DetectorInfo;
-export declare function createPatternDetector(descriptor: DetectorDescriptor & { pattern: RegExp }): DetectorInfo;
+export declare function createPatternDetector(descriptor: PatternDetectorDescriptor): DetectorInfo;
 export declare function listDetectors(): DetectorInfo[];
 export declare function getDetector(id: string): DetectorInfo | null;
 
