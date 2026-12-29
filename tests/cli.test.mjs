@@ -1,7 +1,7 @@
 import { test, describe, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, writeFileSync, chmodSync, existsSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, chmodSync, existsSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -28,6 +28,23 @@ function run(args, stdin) {
 }
 
 describe('CLI', () => {
+  // npm installs a command as a link in node_modules/.bin. Windows needs no
+  // special rights for a junction, so the link is on the folder there.
+  test('runs when it is started through a link, as npm does', () => {
+    const dir = tempDir();
+    let command = join(dir, 'secretsweep');
+    if (process.platform === 'win32') {
+      symlinkSync(ROOT, command, 'junction');
+      command = join(command, 'bin', 'secretsweep.mjs');
+    } else {
+      symlinkSync(CLI, command);
+    }
+    const file = join(dir, 'a.js');
+    writeFileSync(file, `const token = '${GITHUB()}';\n`);
+    const result = spawnSync(process.execPath, [command, file], { encoding: 'utf8' });
+    assert.match(result.stdout, /1 potential secret found/);
+    assert.equal(result.status, 1);
+  });
   test('--version prints version', () => {
     const result = run(['--version']);
     assert.equal(result.status, 0);

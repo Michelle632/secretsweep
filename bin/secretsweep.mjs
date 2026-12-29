@@ -2,7 +2,7 @@
 // secretsweep command line interface.
 // Exit codes: 0 = clean, 1 = findings, 2 = usage/error, 3 = incomplete scan.
 
-import { readFileSync } from 'node:fs';
+import { readFileSync, realpathSync } from 'node:fs';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
@@ -194,6 +194,16 @@ export function main(argv = process.argv.slice(2)) {
   return findings.length > 0 ? EXIT_FINDINGS : EXIT_CLEAN;
 }
 
-if (process.argv[1] && resolve(fileURLToPath(import.meta.url)) === resolve(process.argv[1])) {
+// npm starts an installed command through a link in node_modules/.bin, so the
+// two paths only match after links are followed.
+function realPath(path) {
+  try {
+    return realpathSync(path);
+  } catch {
+    return resolve(path);
+  }
+}
+
+if (process.argv[1] && realPath(fileURLToPath(import.meta.url)) === realPath(process.argv[1])) {
   process.exitCode = main();
 }
