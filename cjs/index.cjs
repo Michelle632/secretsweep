@@ -1603,11 +1603,13 @@ function skippedMetadata(options) {
 }
 
 function skippedSummary(options) {
-  const { skippedCount, tooLargeCount } = skippedMetadata(options);
+  const { skipped, skippedCount, tooLargeCount } = skippedMetadata(options);
   if (skippedCount === 0) return '';
   const noun = skippedCount === 1 ? 'file' : 'files';
   const detail = tooLargeCount > 0 ? ` (${tooLargeCount} too-large)` : '';
-  return `secretsweep: skipped ${skippedCount} ${noun}${detail}`;
+  const summary = `secretsweep: skipped ${skippedCount} ${noun}${detail}`;
+  if (!options.showSkipped) return summary;
+  return [summary, ...skipped.map(({ path, reason }) => `${safeDisplay(path)}: ${safeDisplay(reason)}`)].join('\n');
 }
 
 function formatText(findings, options = {}) {
