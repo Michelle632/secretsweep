@@ -156,6 +156,22 @@ describe('provider detectors', () => {
     const findings = detect('high-entropy-generic', 'secret="' + R(36) + '"');
     assert.equal(findings.length, 1);
   });
+  test('checksums of lock files and pages are not tokens', () => {
+    const lines = [
+      `"integrity": "sha512-${R(86)}==",`,
+      `integrity sha512-${R(86)}==`,
+      `resolution: {integrity: sha512-${R(86)}==}`,
+      `<script integrity="sha384-${R(64)}" src="/a.js">`,
+      `hash = "sha256-${R(43)}=";`,
+      `"integrity": "sha1-${R(27)}=",`,
+      `github.com/a/b v1.0.0 h1:${R(43)}=`,
+    ];
+    for (const line of lines) assert.deepEqual(detect('high-entropy-generic', line), [], line);
+  });
+  test('something else behind the name of a hash is still reported', () => {
+    const lines = [`"sha512-${R(40)}"`, `"sha512-${R(90)}"`, `"sha256-${R(43)}"`, `"h1:${R(40)}"`, `"${R(43)}="`];
+    for (const line of lines) assert.equal(detect('high-entropy-generic', line).length, 1, line);
+  });
   test('detection is case sensitive for provider prefixes', () => {
     assert.equal(detect('github-pat', 'GHP_' + A(36)).length, 0);
   });
