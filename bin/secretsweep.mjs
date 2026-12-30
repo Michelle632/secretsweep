@@ -32,6 +32,7 @@ Options:
   --write-baseline <file> Write current findings as a baseline and exit 0
   --detectors <list>     Comma separated detector ids (default: all)
   --severity <level>     low, medium, high or critical
+  --min-severity <level> Alias for --severity. The last occurrence of either wins.
   --max-file-bytes <n>   Maximum bytes to scan per file (default: 2097152)
   --allow-skips          Allow incomplete file coverage without failing the scan
   --exclude <pattern>    Exclude a path prefix (repeatable)
@@ -79,7 +80,7 @@ export function parseArgs(argv) {
     else if (arg === '--detectors') {
       const value = consumeValue(argv, i++, '--detectors');
       options.detectors = value.split(',').map((v) => v.trim()).filter(Boolean);
-    } else if (arg === '--severity') options.severity = consumeValue(argv, i++, '--severity');
+    } else if (arg === '--severity' || arg === '--min-severity') options.severity = consumeValue(argv, i++, arg);
     else if (arg === '--max-file-bytes') {
       const value = consumeValue(argv, i++, '--max-file-bytes');
       const bytes = Number(value);
