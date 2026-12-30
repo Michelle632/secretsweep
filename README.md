@@ -46,7 +46,7 @@ Common options:
 | `--baseline <file>` | Suppress findings already recorded in the baseline. |
 | `--write-baseline <file>` | Write current findings as a baseline and exit 0. |
 | `--detectors <ids>` | Comma separated list of detector ids. |
-| `--severity <level>` | Minimum severity: low, medium, high or critical. |
+| `--severity <level>`, `--min-severity <level>` | Minimum severity: low, medium, high or critical. If repeated, the last value supplied with either spelling wins. |
 | `--max-file-bytes <n>` | Scan at most this many bytes of each file. Larger files make the scan incomplete, even when their bounded prefix looks binary. |
 | `--exclude <pattern>` | Exclude a path prefix. Repeatable. |
 | `--allow-skips` | Allow incomplete file coverage without failing the scan. |

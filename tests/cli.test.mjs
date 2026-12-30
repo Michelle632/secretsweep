@@ -131,6 +131,21 @@ describe('CLI', () => {
   test('severity filter works', () => {
     assert.equal(run(['--stdin', '--severity', 'critical'], GITHUB()).status, 0);
   });
+  test('--min-severity filters like --severity and the last threshold wins', () => {
+    const scan = (...args) => run(['--stdin', ...args], GITHUB()).status;
+    assert.equal(scan('--min-severity', 'critical'), 0);
+    assert.equal(scan('--min-severity', 'high'), 1);
+    assert.equal(scan('--severity', 'high', '--min-severity', 'critical'), 0);
+    assert.equal(scan('--min-severity', 'critical', '--severity', 'high'), 1);
+  });
+  test('--min-severity reports invalid and missing values as usage errors', () => {
+    const invalid = run(['--min-severity', 'urgent']);
+    assert.equal(invalid.status, 2);
+    assert.match(invalid.stderr, /unknown severity: urgent/);
+    const missing = run(['--min-severity']);
+    assert.equal(missing.status, 2);
+    assert.match(missing.stderr, /--min-severity requires a value/);
+  });
   test('diff mode finds added secrets', () => {
     const diff = [
       'diff --git a/x.js b/x.js',
