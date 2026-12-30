@@ -211,6 +211,19 @@ describe('CLI', () => {
     assert.match(result.stdout, /skipped 1 file/);
     assert.match(result.stdout, /1 too-large/);
   });
+  test('--show-skipped lists paths and reasons after the text summary', () => {
+    const dir = tempDir();
+    writeFileSync(join(dir, 'big.txt'), 'x'.repeat(80));
+    writeFileSync(join(dir, 'data.bin'), Buffer.from([0]));
+    const args = ['--max-file-bytes', '20', dir];
+    const plain = run(args);
+    const result = run(['--show-skipped', ...args]);
+    assert.equal(result.status, 3);
+    assert.match(plain.stdout, /skipped 2 files \(1 too-large\)\n$/);
+    assert.ok(result.stdout.startsWith(plain.stdout));
+    const lines = result.stdout.slice(plain.stdout.length).trim().split('\n');
+    assert.deepEqual(lines.sort(), ['big.txt: too-large', 'data.bin: binary']);
+  });
   test('--allow-skips permits oversized text files and reports their count', () => {
     const dir = tempDir();
     writeFileSync(join(dir, 'big.txt'), 'x'.repeat(80) + GITHUB());
