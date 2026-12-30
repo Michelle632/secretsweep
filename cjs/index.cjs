@@ -668,6 +668,15 @@ registerDetector({
 
 const WORD_RE = /[A-Za-z0-9+/_-]{32,200}/g;
 
+// Checksums that every lock file and many pages are full of: "sha512-..." of npm, yarn, pnpm, bun, Nix and the
+// integrity attribute in HTML, and "h1:..." in go.sum. Only the exact length of such a hash counts.
+const CHECKSUM_RE = /^(?:(?:sha1-[A-Za-z0-9+/]{27}|sha256-[A-Za-z0-9+/]{43}|h1:[A-Za-z0-9+/]{43})=|sha384-[A-Za-z0-9+/]{64}|sha512-[A-Za-z0-9+/]{86}==)(?![A-Za-z0-9+/=_-])/;
+
+function isChecksum(text, index) {
+  const start = text.startsWith('h1:', index - 3) ? index - 3 : index;
+  return CHECKSUM_RE.test(text.slice(start, start + 100));
+}
+
 registerDetector({
   id: 'high-entropy-generic', provider: 'Generic', name: 'High-entropy unlabelled token', severity: medium,
   pattern: WORD_RE,
@@ -681,7 +690,7 @@ registerDetector({
       const before = text.slice(Math.max(0, match.index - 24), match.index);
       const after = text.slice(match.index + value.length, match.index + value.length + 2);
       const assigned = /(?:["'=:]|^)\s*$/.test(before) || /^["']/.test(after);
-      if (!assigned) continue;
+      if (!assigned || isChecksum(text, match.index)) continue;
       hits.push({ value, index: match.index });
     }
     return hits;
