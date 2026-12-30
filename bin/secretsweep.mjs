@@ -34,6 +34,7 @@ Options:
   --severity <level>     low, medium, high or critical
   --min-severity <level> Alias for --severity. The last occurrence of either wins.
   --max-file-bytes <n>   Maximum bytes to scan per file (default: 2097152)
+  --show-skipped         List skipped paths and reasons after the text summary
   --allow-skips          Allow incomplete file coverage without failing the scan
   --exclude <pattern>    Exclude a path prefix (repeatable)
   --list-detectors       Print detector ids and exit
@@ -67,7 +68,7 @@ export function parseArgs(argv) {
   const options = {
     paths: [], diff: false, stdin: false, format: 'text',
     baseline: null, writeBaseline: null, detectors: null,
-    severity: null, maxFileBytes: 2 * 1024 * 1024, allowSkips: false,
+    severity: null, maxFileBytes: 2 * 1024 * 1024, allowSkips: false, showSkipped: false,
     exclude: [], listDetectors: false, help: false, version: false,
   };
   for (let i = 0; i < argv.length; i++) {
@@ -87,6 +88,7 @@ export function parseArgs(argv) {
       if (!Number.isSafeInteger(bytes) || bytes <= 0) fail('--max-file-bytes must be a positive integer');
       options.maxFileBytes = bytes;
     } else if (arg === '--exclude') options.exclude.push(consumeValue(argv, i++, '--exclude'));
+    else if (arg === '--show-skipped') options.showSkipped = true;
     else if (arg === '--allow-skips') options.allowSkips = true;
     else if (arg === '--list-detectors') options.listDetectors = true;
     else if (arg === '-h' || arg === '--help') options.help = true;
@@ -159,6 +161,7 @@ export function main(argv = process.argv.slice(2)) {
   const incomplete = scanIncomplete || truncated || skipped.some(isIncompleteSkip);
   const reportOptions = {
     skipped,
+    showSkipped: options.showSkipped,
     skippedCount,
     tooLargeCount,
     truncated,
@@ -171,12 +174,8 @@ export function main(argv = process.argv.slice(2)) {
     }
     try {
       const count = writeBaseline(options.writeBaseline, findings);
-      process.stdout.write(`secretsweep: wrote ${count} baseline entries\n`);
-      if (skippedCount > 0) {
-        const noun = skippedCount === 1 ? 'file' : 'files';
-        const detail = tooLargeCount > 0 ? ` (${tooLargeCount} too-large)` : '';
-        process.stdout.write(`secretsweep: skipped ${skippedCount} ${noun}${detail}\n`);
-      }
+      const cleanMessage = `secretsweep: wrote ${count} baseline entries\n`;
+      process.stdout.write(format([], 'text', { ...reportOptions, cleanMessage }));
       return EXIT_CLEAN;
     } catch (error) {
       fail(error.message);
