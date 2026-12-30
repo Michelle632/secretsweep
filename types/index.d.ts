@@ -95,7 +95,7 @@ export declare function readBaseline(path: string): Set<string>;
 export declare function applyBaseline<T extends Finding>(findings: T[], keys: Set<string> | null): T[];
 export declare function writeBaseline(path: string, findings: Finding[]): number;
 
-export declare function formatText(findings: Finding[], options?: { cleanMessage?: string; skipped?: SkippedFile[]; skippedCount?: number; tooLargeCount?: number }): string;
+export declare function formatText(findings: Finding[], options?: { cleanMessage?: string; skipped?: SkippedFile[]; skippedCount?: number; tooLargeCount?: number; showSkipped?: boolean }): string;
 export declare function formatJson(findings: Finding[], options?: { skipped?: SkippedFile[]; skippedCount?: number; tooLargeCount?: number; truncated?: boolean; incomplete?: boolean }): string;
 export declare function formatSarif(findings: Finding[], options?: object): string;
 export declare function format(findings: Finding[], formatName: 'text' | 'json' | 'sarif', options?: object): string;
