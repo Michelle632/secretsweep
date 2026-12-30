@@ -49,6 +49,7 @@ Common options:
 | `--severity <level>`, `--min-severity <level>` | Minimum severity: low, medium, high or critical. If repeated, the last value supplied with either spelling wins. |
 | `--max-file-bytes <n>` | Scan at most this many bytes of each file. Larger files make the scan incomplete, even when their bounded prefix looks binary. |
 | `--exclude <pattern>` | Exclude a path prefix. Repeatable. |
+| `--show-skipped` | List skipped paths and reasons after the text summary. |
 | `--allow-skips` | Allow incomplete file coverage without failing the scan. |
 | `--list-detectors` | Print all detector ids. |
 
