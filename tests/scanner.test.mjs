@@ -62,6 +62,17 @@ describe('scanPath', () => {
     writeFileSync(join(dir, 'secret.txt'), GITHUB());
     assert.equal(scanPath(dir).findings.length, 0);
   });
+  for (const ignoreFile of ['.gitignore', '.secretsweepignore']) {
+    test(`honors CRLF-separated rules in ${ignoreFile}`, () => {
+      const dir = tempDir();
+      writeFileSync(join(dir, ignoreFile), 'first.txt\r\nsecond.txt\r\n');
+      for (const file of ['first.txt', 'second.txt', 'keep.txt']) {
+        writeFileSync(join(dir, file), GITHUB());
+      }
+      const { findings } = scanPath(dir);
+      assert.deepEqual(findings.map(finding => finding.file), ['keep.txt']);
+    });
+  }
   test('honors exclude option', () => {
     const dir = tempDir();
     mkdirSync(join(dir, 'vendor'));
