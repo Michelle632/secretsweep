@@ -90,7 +90,7 @@ export function scanText(text, options = {}) {
         line,
         column,
         redacted: maskValue(value),
-        fingerprint: fingerprint(value),
+        fingerprint: fingerprint(detector.id === 'pem-private-key' ? value.replace(/\r\n/g, '\n') : value),
       });
     }
   }
