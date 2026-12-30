@@ -129,6 +129,18 @@ describe('provider detectors', () => {
     const findings = detect('pem-private-key', pem);
     assert.equal(findings.length, 1);
   });
+  test('PEM fingerprints ignore CRLF without changing locations or exposing the body', () => {
+    const body = A(64);
+    const pem = 'header\n  -----BEGIN RSA PRIVATE KEY-----\n' + body + '\n-----END RSA PRIVATE KEY-----';
+    const [lf] = detect('pem-private-key', pem);
+    const [crlf] = detect('pem-private-key', pem.replace(/\n/g, '\r\n'));
+    const [other] = detect('pem-private-key', pem.replace(body, R(64)));
+    assert.equal(crlf.fingerprint, lf.fingerprint);
+    assert.notEqual(other.fingerprint, lf.fingerprint);
+    assert.equal(crlf.line, 2);
+    assert.equal(crlf.column, 3);
+    assert.ok(!JSON.stringify(crlf).includes(body));
+  });
   test('PEM public key is not detected', () => {
     const pem = '-----BEGIN PUBLIC KEY-----\n' + A(64) + '\n-----END PUBLIC KEY-----';
     assert.equal(detect('pem-private-key', pem).length, 0);
